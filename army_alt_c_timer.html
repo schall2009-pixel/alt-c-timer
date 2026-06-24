@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Alt C Timer">
+    <title>Army Alt C Shot Timer</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        
+        html, body {
+            width: 100%;
+            height: 100%;
+            background-color: #ffffff;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            color: #1a1a1a;
+        }
+        
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+        
+        .timer-container {
+            width: 100%;
+            max-width: 420px;
+        }
+        
+        .display-area {
+            background-color: #f5f5f5;
+            border-radius: 16px;
+            padding: 2rem 1.5rem;
+            margin-bottom: 1.5rem;
+            text-align: center;
+        }
+        
+        .timer-label {
+            font-size: 12px;
+            color: #888888;
+            text-transform: uppercase;
+            margin-bottom: 12px;
+            letter-spacing: 0.8px;
+            font-weight: 500;
+        }
+        
+        .timer-display {
+            font-size: 72px;
+            font-weight: 600;
+            font-family: 'Menlo', 'Monaco', monospace;
+            letter-spacing: -2px;
+            color: #1a1a1a;
+            line-height: 1;
+            margin: 0.5rem 0;
+        }
+        
+        .stage-number {
+            font-size: 13px;
+            color: #888888;
+            margin-top: 1rem;
+        }
+        
+        .stage-name {
+            font-size: 18px;
+            font-weight: 500;
+            color: #1a1a1a;
+            margin-top: 8px;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 1.5rem;
+        }
+        
+        .btn {
+            flex: 1;
+            padding: 14px 12px;
+            font-size: 15px;
+            font-weight: 600;
+            border: 1px solid #d0d0d0;
+            background-color: #ffffff;
+            color: #1a1a1a;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.15s;
+            -webkit-user-select: none;
+            user-select: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        
+        .btn:active {
+            transform: scale(0.96);
+        }
+        
+        .btn-primary {
+            background-color: #007AFF;
+            color: #ffffff;
+            border-color: #007AFF;
+        }
+        
+        .btn-primary:active {
+            background-color: #0051D5;
+        }
+        
+        .btn-danger {
+            background-color: #FF3B30;
+            color: #ffffff;
+            border-color: #FF3B30;
+        }
+        
+        .btn-danger:active {
+            background-color: #CC2929;
+        }
+        
+        .btn-disabled, .btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        
+        .btn-icon {
+            font-size: 18px;
+        }
+        
+        .stage-list {
+            border-top: 1px solid #e0e0e0;
+            padding-top: 1rem;
+        }
+        
+        .stage-list-header {
+            font-size: 11px;
+            color: #888888;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+            letter-spacing: 0.5px;
+            font-weight: 600;
+        }
+        
+        .stage-item {
+            padding: 12px 14px;
+            background-color: #f9f9f9;
+            border: 1px solid #e0e0e0;
+            border-radius: 10px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.15s;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        
+        .stage-item:active {
+            background-color: #f0f0f0;
+        }
+        
+        .stage-item.active {
+            border: 2px solid #007AFF;
+            background-color: #f0f7ff;
+        }
+        
+        .stage-item-text {
+            flex: 1;
+        }
+        
+        .stage-item-name {
+            font-weight: 500;
+            font-size: 14px;
+            color: #1a1a1a;
+        }
+        
+        .stage-item-time {
+            font-size: 12px;
+            color: #888888;
+            margin-top: 2px;
+        }
+        
+        .status-badge {
+            font-size: 11px;
+            background-color: #007AFF;
+            color: #ffffff;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="timer-container">
+        <div class="display-area">
+            <div class="timer-label" id="status-label">Ready</div>
+            <div class="timer-display" id="time-display">00:00</div>
+            <div class="stage-number" id="stage-counter">Stage 1 of 5</div>
+            <div class="stage-name" id="stage-name">Prone - Precision</div>
+        </div>
+
+        <div class="controls">
+            <button class="btn btn-primary" id="start-btn" onclick="startTimer()">
+                <span class="btn-icon">▶</span>Start
+            </button>
+            <button class="btn" id="pause-btn" onclick="pauseTimer()" disabled>
+                <span class="btn-icon">⏸</span>Pause
+            </button>
+            <button class="btn btn-danger" id="reset-btn" onclick="resetTimer()">
+                <span class="btn-icon">⏹</span>Reset
+            </button>
+        </div>
+
+        <div class="stage-list">
+            <div class="stage-list-header">Tap stage to jump:</div>
+            <div id="stages-container"></div>
+        </div>
+    </div>
+
+    <script>
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function beep(freq = 800, duration = 150, time = audioCtx.currentTime) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.frequency.value = freq;
+            gain.gain.setValueAtTime(0.3, time);
+            gain.gain.exponentialRampToValueAtTime(0.01, time + duration / 1000);
+            osc.start(time);
+            osc.stop(time + duration / 1000);
+        }
+
+        function doubleBeep(freq = 800) {
+            beep(freq, 150);
+            beep(freq, 150, audioCtx.currentTime + 0.2);
+        }
+
+        const stages = [
+            { name: 'Prone - Precision', duration: 120 },
+            { name: 'Sitting - Precision', duration: 120 },
+            { name: 'Kneeling - Precision', duration: 120 },
+            { name: 'Standing - Precision', duration: 60 },
+            { name: 'Rapid Fire', duration: 30 }
+        ];
+
+        let currentStage = 0;
+        let timeLeft = stages[0].duration;
+        let isRunning = false;
+        let timerInterval = null;
+
+        function updateDisplay() {
+            const mins = Math.floor(timeLeft / 60);
+            const secs = timeLeft % 60;
+            document.getElementById('time-display').textContent = 
+                String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+            document.getElementById('stage-counter').textContent = 
+                `Stage ${currentStage + 1} of ${stages.length}`;
+            document.getElementById('stage-name').textContent = stages[currentStage].name;
+            updateStageList();
+        }
+
+        function updateStageList() {
+            const container = document.getElementById('stages-container');
+            container.innerHTML = stages.map((stage, idx) => `
+                <div class="stage-item ${idx === currentStage ? 'active' : ''}" onclick="jumpToStage(${idx})">
+                    <div class="stage-item-text">
+                        <div class="stage-item-name">${stage.name}</div>
+                        <div class="stage-item-time">${stage.duration}s</div>
+                    </div>
+                    ${idx === currentStage ? '<div class="status-badge">Active</div>' : ''}
+                </div>
+            `).join('');
+        }
+
+        function startTimer() {
+            if (isRunning) return;
+            isRunning = true;
+            document.getElementById('start-btn').disabled = true;
+            document.getElementById('pause-btn').disabled = false;
+            document.getElementById('status-label').textContent = 'Firing';
+            doubleBeep(800);
+
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                updateDisplay();
+
+                if (timeLeft === 5) beep(600, 100);
+                if (timeLeft === 0) {
+                    beep(1000, 200);
+                    beep(1000, 200, audioCtx.currentTime + 0.25);
+                    ceaseFireStage();
+                }
+            }, 1000);
+        }
+
+        function pauseTimer() {
+            if (!isRunning) return;
+            isRunning = false;
+            clearInterval(timerInterval);
+            document.getElementById('start-btn').disabled = false;
+            document.getElementById('pause-btn').disabled = true;
+            document.getElementById('status-label').textContent = 'Paused';
+            beep(600, 150);
+        }
+
+        function ceaseFireStage() {
+            isRunning = false;
+            clearInterval(timerInterval);
+            document.getElementById('status-label').textContent = 'Cease Fire';
+            document.getElementById('start-btn').disabled = false;
+            document.getElementById('pause-btn').disabled = true;
+            
+            if (currentStage < stages.length - 1) {
+                currentStage++;
+                timeLeft = stages[currentStage].duration;
+            }
+            updateDisplay();
+        }
+
+        function resetTimer() {
+            isRunning = false;
+            clearInterval(timerInterval);
+            currentStage = 0;
+            timeLeft = stages[0].duration;
+            document.getElementById('status-label').textContent = 'Ready';
+            document.getElementById('start-btn').disabled = false;
+            document.getElementById('pause-btn').disabled = true;
+            beep(400, 100);
+            updateDisplay();
+        }
+
+        function jumpToStage(idx) {
+            if (isRunning) pauseTimer();
+            currentStage = idx;
+            timeLeft = stages[currentStage].duration;
+            document.getElementById('status-label').textContent = 'Ready';
+            updateDisplay();
+        }
+
+        updateDisplay();
+    </script>
+</body>
+</html>
