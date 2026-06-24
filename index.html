@@ -194,6 +194,67 @@
             border-radius: 6px;
             font-weight: 600;
         }
+        
+        .shots-log {
+            background-color: #f9f9f9;
+            border: 1px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 12px 14px;
+            margin-top: 1rem;
+        }
+        
+        .shots-log-header {
+            font-size: 12px;
+            color: #888888;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+            letter-spacing: 0.5px;
+            font-weight: 600;
+        }
+        
+        .shots-count {
+            font-size: 28px;
+            font-weight: 600;
+            color: #007AFF;
+            margin: 8px 0;
+        }
+        
+        .shots-list {
+            font-size: 12px;
+            color: #555555;
+            max-height: 120px;
+            overflow-y: auto;
+        }
+        
+        .shot-item {
+            padding: 4px 0;
+            border-bottom: 0.5px solid #e8e8e8;
+        }
+        
+        .shot-item:last-child {
+            border-bottom: none;
+        }
+        
+        .mic-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            background-color: #FF3B30;
+            border-radius: 50%;
+            margin-right: 6px;
+            animation: pulse 1s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .mic-indicator.inactive {
+            background-color: #888888;
+            animation: none;
+            opacity: 0.3;
+        }
     </style>
 </head>
 <body>
@@ -217,6 +278,14 @@
             </button>
         </div>
 
+        <div class="shots-log">
+            <div class="shots-log-header">
+                <span class="mic-indicator inactive" id="mic-indicator"></span>Shots Detected
+            </div>
+            <div class="shots-count" id="shots-count">0</div>
+            <div class="shots-list" id="shots-list"></div>
+        </div>
+
         <div class="stage-list">
             <div class="stage-list-header">Tap stage to jump:</div>
             <div id="stages-container"></div>
@@ -225,6 +294,74 @@
 
     <script>
         const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        let analyser = null;
+        let microphone = null;
+        let shotDetectionActive = false;
+        let shots = [];
+        let lastShotTime = 0;
+        const SHOT_THRESHOLD_DB = 140;
+        const DEBOUNCE_MS = 150; // Minimum ms between detections
+        
+        // Request microphone access
+        async function initMicrophone() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                microphone = audioCtx.createMediaStreamAudioSource(stream);
+                analyser = audioCtx.createAnalyser();
+                analyser.fftSize = 2048;
+                microphone.connect(analyser);
+                return true;
+            } catch (err) {
+                console.log('Microphone access denied:', err);
+                return false;
+            }
+        }
+        
+        // Convert frequency data to dB
+        function getAverageLoudnessDB() {
+            if (!analyser) return 0;
+            const dataArray = new Uint8Array(analyser.frequencyBinCount);
+            analyser.getByteFrequencyData(dataArray);
+            
+            let sum = 0;
+            for (let i = 0; i < dataArray.length; i++) {
+                sum += dataArray[i];
+            }
+            const average = sum / dataArray.length;
+            
+            // Convert to dB (0-255 range to roughly 0-140dB)
+            const db = (average / 255) * 140;
+            return db;
+        }
+        
+        // Detect shots
+        function detectShots() {
+            if (!shotDetectionActive) return;
+            
+            const loudness = getAverageLoudnessDB();
+            const now = Date.now();
+            
+            if (loudness > SHOT_THRESHOLD_DB && (now - lastShotTime) > DEBOUNCE_MS) {
+                lastShotTime = now;
+                const shotTime = timeLeft;
+                shots.push({
+                    count: shots.length + 1,
+                    time: shotTime,
+                    timestamp: new Date().toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })
+                });
+                updateShotsDisplay();
+            }
+            
+            requestAnimationFrame(detectShots);
+        }
+        
+        function updateShotsDisplay() {
+            document.getElementById('shots-count').textContent = shots.length;
+            const listHTML = shots.map(shot => 
+                `<div class="shot-item">Shot ${shot.count} @ ${shot.timestamp} (${shot.time}s remaining)</div>`
+            ).join('');
+            document.getElementById('shots-list').innerHTML = listHTML || '<div class="shot-item" style="color: #ccc;">No shots detected yet</div>';
+        }
         
         function beep(freq = 800, duration = 150, time = audioCtx.currentTime) {
             const osc = audioCtx.createOscillator();
@@ -280,13 +417,30 @@
             `).join('');
         }
 
-        function startTimer() {
+        async function startTimer() {
             if (isRunning) return;
+            
+            // Initialize microphone on first start
+            if (!microphone) {
+                const micReady = await initMicrophone();
+                if (!micReady) {
+                    alert('Microphone access required for shot detection. Please enable microphone access in settings.');
+                    return;
+                }
+            }
+            
             isRunning = true;
+            shotDetectionActive = true;
+            shots = [];
+            updateShotsDisplay();
+            
             document.getElementById('start-btn').disabled = true;
             document.getElementById('pause-btn').disabled = false;
             document.getElementById('status-label').textContent = 'Firing';
+            document.getElementById('mic-indicator').classList.remove('inactive');
+            
             doubleBeep(800);
+            detectShots(); // Start shot detection
 
             timerInterval = setInterval(() => {
                 timeLeft--;
@@ -304,48 +458,61 @@
         function pauseTimer() {
             if (!isRunning) return;
             isRunning = false;
+            shotDetectionActive = false;
             clearInterval(timerInterval);
             document.getElementById('start-btn').disabled = false;
             document.getElementById('pause-btn').disabled = true;
             document.getElementById('status-label').textContent = 'Paused';
+            document.getElementById('mic-indicator').classList.add('inactive');
             beep(600, 150);
         }
 
         function ceaseFireStage() {
             isRunning = false;
+            shotDetectionActive = false;
             clearInterval(timerInterval);
             document.getElementById('status-label').textContent = 'Cease Fire';
             document.getElementById('start-btn').disabled = false;
             document.getElementById('pause-btn').disabled = true;
+            document.getElementById('mic-indicator').classList.add('inactive');
             
             if (currentStage < stages.length - 1) {
                 currentStage++;
                 timeLeft = stages[currentStage].duration;
+                shots = [];
+                updateShotsDisplay();
             }
             updateDisplay();
         }
 
         function resetTimer() {
             isRunning = false;
+            shotDetectionActive = false;
             clearInterval(timerInterval);
             currentStage = 0;
             timeLeft = stages[0].duration;
+            shots = [];
             document.getElementById('status-label').textContent = 'Ready';
             document.getElementById('start-btn').disabled = false;
             document.getElementById('pause-btn').disabled = true;
+            document.getElementById('mic-indicator').classList.add('inactive');
             beep(400, 100);
             updateDisplay();
+            updateShotsDisplay();
         }
 
         function jumpToStage(idx) {
             if (isRunning) pauseTimer();
             currentStage = idx;
             timeLeft = stages[currentStage].duration;
+            shots = [];
             document.getElementById('status-label').textContent = 'Ready';
             updateDisplay();
+            updateShotsDisplay();
         }
 
         updateDisplay();
+        updateShotsDisplay();
     </script>
 </body>
 </html>
